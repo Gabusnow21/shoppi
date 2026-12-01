@@ -542,3 +542,36 @@ Resultado esperado:
 - [ ] Cliente y método de pago correctos.
 - [ ] Los importes coinciden con la venta registrada.
 - [ ] Si la venta no existe localmente: se ve "Ticket no disponible" con **Reintentar**.
+
+---
+
+## 9. Release v1.0 — APK firmado contra producción (pendiente)
+
+Se ejecuta cuando el backend esté desplegado en el VPS con Traefik
+(`https://api.<dominio>/api/`) y el APK release esté firmado.
+
+Preparación:
+
+```bash
+cd android
+./gradlew :app:testDebugUnitTest
+./gradlew :app:assembleRelease
+apksigner verify --verbose app/build/outputs/apk/release/app-release.apk
+```
+
+Flujo en dispositivo físico:
+
+- [ ] Instalar el APK release distribuido por Firebase App Distribution o GitHub Releases.
+- [ ] Login JWT contra producción con el usuario demo.
+- [ ] FCM: token registrado y permiso de notificaciones aceptado.
+- [ ] Crear producto y cliente.
+- [ ] Venta en modo avión → reconectar → sincronizar.
+- [ ] Verificar la venta en PostgreSQL y el documento en Firestore.
+- [ ] Push "Venta confirmada" → abrir ticket.
+- [ ] Movimiento de salida con stock bajo → push de stock.
+- [ ] Dashboard con ventas del día y stock bajo.
+- [ ] Reportes diario/semanal/mensual.
+- [ ] Selector de tema Sistema/Claro/Oscuro.
+- [ ] Reiniciar la app y confirmar que la sesión y el tema persisten.
+
+La prueba de subida de imagen no aplica: Storage está descartado.
