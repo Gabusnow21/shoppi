@@ -33,7 +33,9 @@ class ShoppiFirebaseService : FirebaseMessagingService() {
         val data = message.data
         val type = data["type"]
 
-        if (type == "SYNC_PULL") {
+        // Los push de venta/stock también traen datos nuevos al dispositivo:
+        // se hace pull para que el ticket o el inventario los encuentren en Room.
+        if (type == "SYNC_PULL" || type == "VENTA_CONFIRMADA" || type == "STOCK_BAJO") {
             (application as? ShoppiApp)?.container?.syncManager?.requestPull()
         }
 
@@ -49,7 +51,12 @@ class ShoppiFirebaseService : FirebaseMessagingService() {
         val cuerpo = message.notification?.body ?: data["body"] ?: ""
 
         val intent = android.content.Intent(this, MainActivity::class.java).apply {
-            flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
+            // SINGLE_TOP permite que MainActivity reciba onNewIntent si ya está
+            // abierta; desde allí se relanza con CLEAR_TASK para no restaurar la
+            // pantalla anterior del NavGraph.
+            flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra("push_type", type)
             data["ventaId"]?.let { putExtra("ventaId", it.toLongOrNull() ?: -1L) }
             data["productoId"]?.let { putExtra("productoId", it.toLongOrNull() ?: -1L) }
