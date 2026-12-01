@@ -1,0 +1,75 @@
+# Despliegue del backend Shoppi detrás de un Traefik existente.
+#
+# Uso:
+#   cp env.example .env
+#   mkdir -p secrets && cp /ruta/serviceAccount-shoppi.json secrets/
+#   docker compose up -d --build
+#
+# La API NO publica el puerto 8080 al host: solo Traefik la alcanza por la red
+# externa indicada en TRAEFIK_NETWORK.
+
+name: shoppi
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-shoppi}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASS}
+    volumes:
+      - shoppi-db:/var/lib/postgresql/data
+      - ./sql/001_init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME:-shoppi}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - interna
+
+  api:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    # Mismo UID/GID que el usuario del VPS para poder leer el secret (chmod 600).
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+    secrets:
+      - source: service_account
+        target: serviceAccount.json
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health | grep -q UP"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+    networks:
+      - interna
+      - proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${TRAEFIK_NETWORK}"
+      - "traefik.http.routers.shoppi.rule=Host(`${API_DOMAIN}`)"
+      - "traefik.http.routers.shoppi.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}"
+      - "traefik.http.routers.shoppi.tls=true"
+      - "traefik.http.routers.shoppi.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-letsencrypt}"
+      - "traefik.http.services.shoppi.loadbalancer.server.port=8080"
+
+volumes:
+  shoppi-db:
+
+secrets:
+  service_account:
+    file: ./secrets/serviceAccount-shoppi.json
+
+networks:
+  interna:
+  proxy:
+    external: true
+    name: ${TRAEFIK_NETWORK}
