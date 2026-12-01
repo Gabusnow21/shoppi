@@ -124,6 +124,31 @@ shoppi.apiBaseUrl=http://192.168.1.13:8080/api/
 En ese caso el firewall de la PC debe permitir el puerto `8080`. En CI se puede
 saltar el arranque automático con `SHOPPI_SKIP_DEV_BACKEND=1`.
 
+### Compilar un APK release
+
+La URL de producción y la firma se leen de `android/local.properties` (ignorado
+por Git) o de variables de entorno. Nunca se commitean:
+
+```properties
+shoppi.apiBaseUrlRelease=https://api.tudominio.com/api/
+shoppi.keystore.path=/ruta/absoluta/shoppi-release.jks
+shoppi.keystore.password=...
+shoppi.key.alias=shoppi
+shoppi.key.password=...
+```
+
+También se aceptan `SHOPPI_KEYSTORE_PATH`, `SHOPPI_KEYSTORE_PASSWORD`,
+`SHOPPI_KEY_ALIAS` y `SHOPPI_KEY_PASSWORD`.
+
+```bash
+cd android
+./gradlew :app:assembleRelease
+```
+
+El build falla si falta la firma o si `shoppi.apiBaseUrlRelease` no es HTTPS.
+En debug se sigue usando `127.0.0.1:8080` con `adb reverse`; Remote Config solo
+pisa la URL en release.
+
 ### UI Android integrada
 
 - **Login y registro** (`ui/login`): formulario con validaciones, visibilidad de
@@ -204,7 +229,8 @@ tienen default solo para desarrollo; en producción se deben sobreescribir:
 | `DB_USER` / `DB_PASS` | Credenciales de la base | `shoppi` / `...` |
 | `JWT_SECRET` | Secreto HS256 (≥ 256 bits) | (generar con `openssl rand -base64 48`) |
 | `JWT_EXPIRATION_MINUTES` | Vigencia del JWT | `1440` |
-| `FIREBASE_SERVICE_ACCOUNT_JSON` | Ruta a la clave privada o el JSON en crudo | `/opt/shoppi/serviceAccount-shoppi.json` |
+| `FIREBASE_SERVICE_ACCOUNT_JSON` | Ruta a la clave privada o el JSON en crudo | `/run/secrets/serviceAccount.json` |
+| `CORS_ALLOWED_ORIGINS` | Orígenes web permitidos (coma-separados) | `https://tudominio.com` |
 | `JPA_DDL_AUTO` | En producción usar `validate` | `validate` |
 | `JPA_SHOW_SQL` | Logs SQL | `false` |
 | `LOG_LEVEL` | Nivel de log de `com.shoppi` | `INFO` |
@@ -217,8 +243,27 @@ Notas:
   fuera del repositorio.
 - El push FCM se verifica end-to-end con: `POST /api/dispositivos/fcm-token`
   (registrar un token real), crear una venta (`POST /api/ventas`) y confirmar
-  que llegue el push al dispositivo. El backend expone `POST /api/firebase/custom-token`
-  para que Android suba imágenes a Storage con `signInWithCustomToken`.
+  que llegue el push al dispositivo. El endpoint `POST /api/firebase/custom-token`
+  sigue disponible, pero Storage está descartado: la app no sube imágenes.
+
+### Despliegue con Docker + Cloudflare Tunnel + Traefik
+
+El backend se despliega con `deploy/docker-compose.yml` detrás de un Traefik ya
+existente (PostgreSQL incluido). La API no publica el puerto `8080`: solo
+Traefik la alcanza por su red Docker. La exposición pública va por el túnel de
+Cloudflare (`cloudflared`) hacia Traefik en el entrypoint `web` (:80); Cloudflare
+termina el TLS y no se usa Let's Encrypt en el origen.
+
+```bash
+cd deploy
+cp env.example .env       # completar secretos y datos del túnel/Traefik
+mkdir -p secrets          # copiar serviceAccount-shoppi.json aquí
+docker compose up -d --build
+curl -fsS https://apishoppi.<tu-dominio>/api/ping
+```
+
+El runbook completo (Public Hostname del túnel, DNS, archivos a copiar por
+`scp`, actualizaciones y troubleshooting) está en [`deploy/README.md`](deploy/README.md).
 
 ## Seguridad
 

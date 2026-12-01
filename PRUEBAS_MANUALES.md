@@ -542,3 +542,68 @@ Resultado esperado:
 - [ ] Cliente y método de pago correctos.
 - [ ] Los importes coinciden con la venta registrada.
 - [ ] Si la venta no existe localmente: se ve "Ticket no disponible" con **Reintentar**.
+
+---
+
+## 9. Release v1.0 — APK firmado contra producción (2026-12-01)
+
+Ejecutado con el APK release firmado con el keystore real, en el dispositivo
+`23049RAD8C`, contra `https://apishoppi.edumathsv.work/api/`.
+
+Preparación:
+
+```bash
+cd android
+./gradlew :app:testDebugUnitTest
+./gradlew :app:assembleRelease
+apksigner verify --verbose app/build/outputs/apk/release/app-release.apk
+```
+
+Flujo en dispositivo físico:
+
+- [x] Instalar el APK release.
+- [x] Login JWT contra producción con el usuario demo.
+- [x] FCM: token registrado y permiso de notificaciones aceptado.
+- [x] Crear producto y cliente.
+- [x] Venta en modo avión → reconectar → sincronizar.
+- [x] Verificar la venta en PostgreSQL y el documento en Firestore.
+- [x] Push "Venta confirmada" → abrir ticket.
+- [x] Movimiento de salida con stock bajo → push de stock.
+- [x] Dashboard con ventas del día y stock bajo.
+- [x] Reportes diario/semanal/mensual.
+- [x] Selector de tema Sistema/Claro/Oscuro.
+- [x] Reiniciar la app y confirmar que la sesión y el tema persisten.
+
+Resultados:
+
+- Login y pull inicial: productos (`Café de prueba`, `Producto`) y cliente
+  (`ClienteUI`) visibles sin crear nada en el dispositivo.
+- Venta online #2: subtotal $6.25 + IVA $0.81 = $7.06, cliente asignado y stock
+  descontado en el backend.
+- Venta offline: se guardó como pendiente, sin red; al reconectar se sincronizó
+  como venta #4 y descontó stock.
+- Push de venta: recibido como `Venta #N registrada por ...`; el tap en la
+  notificación abre el ticket correcto con líneas, cliente, total y estado
+  `Sincronizado`.
+- Push de stock bajo: `Café de prueba tiene 2 unidades (mínimo 3)`.
+- Inventario: 12 movimientos visibles (ventas y salida de prueba).
+- Reportes: ventas del día, monto total, top de productos e inventario.
+- Tema: oscuro seleccionado y persistido tras reiniciar la app.
+- Firestore: documentos en `usuarios/1/{productos,clientes,ventas,inventario}`.
+
+Hallazgos corregidos durante la prueba:
+
+- El pull inicial no se ejecutaba al abrir la app ni al iniciar sesión; las
+  listas locales quedaban vacías hasta la sincronización de 15 minutos. Se
+  agregó `requestPull()` en `ShoppiApp` (con sesión) y en `LoginScreen`.
+- El tap en una notificación con la app abierta traía la app al frente pero no
+  navegaba al ticket, porque `recreate()` restauraba el NavGraph anterior. Se
+  agregó `onNewIntent` + relanzamiento con `CLEAR_TASK` y `launchMode="singleTop"`.
+- Los push de `VENTA_CONFIRMADA` y `STOCK_BAJO` ahora disparan `requestPull()`
+  para que el ticket/inventario encuentren los datos en Room.
+
+Nota: el usuario demo (`id=1`) quedó con los datos de prueba (10 ventas, 2
+productos, 1 cliente y movimientos de inventario). Para una demo limpia, crear
+otro usuario o reiniciar el volumen de PostgreSQL.
+
+La prueba de subida de imagen no aplica: Storage está descartado.

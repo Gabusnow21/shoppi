@@ -59,6 +59,9 @@ fun LoginScreen(
     val estado by viewModel.estado.collectAsStateWithLifecycle()
     val focusManager = LocalFocusManager.current
     val context = LocalContext.current
+    val appContainer = remember(context) {
+        (context.applicationContext as com.shoppi.ShoppiApp).container
+    }
 
     LaunchedEffect(estado.usuario) {
         val usuario = estado.usuario
@@ -70,6 +73,8 @@ fun LoginScreen(
             kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
                 com.shoppi.FcmTokenManager.registrarToken(context)
             }
+            // Pull inicial tras el login para que las listas locales tengan datos.
+            appContainer.syncManager.requestPull()
             onLoginExitoso()
         }
     }

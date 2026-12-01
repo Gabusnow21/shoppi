@@ -24,6 +24,11 @@ class ShoppiApp : Application() {
         com.shoppi.config.RemoteConfigManager.inicializar(this)
         container = AppContainer(this)
         container.programarSyncPeriodico()
+        // Pull inicial al abrir la app con sesión: evita listas locales vacías
+        // hasta la sincronización periódica de 15 minutos.
+        if (container.session.haySesion()) {
+            container.syncManager.requestPull()
+        }
         crearCanalesNotificacion()
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
             com.shoppi.config.RemoteConfigManager.fetchAndActivate()

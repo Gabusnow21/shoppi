@@ -29,6 +29,11 @@ spring:
     default-property-inclusion: non_null
 
 shoppi:
+  # Orígenes permitidos por CORS (lista separada por comas). Solo aplica a
+  # clientes web; la app Android no envía cabeceras Origin.
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+
   jwt:
     # En producción SIEMPRE sobreescribir con la variable de entorno JWT_SECRET.
     secret: ${JWT_SECRET:dev-secret-key-change-me-shoppi-please-set-JWT_SECRET-env-0123456789}

@@ -32,6 +32,23 @@ val apiBaseUrlDebug = propiedadLocal(
     "http://127.0.0.1:8080/api/",
 )
 
+// URL HTTPS del backend en producción. Se exige al compilar release.
+val apiBaseUrlRelease = propiedadLocal("shoppi.apiBaseUrlRelease", "")
+
+// Firma release: local.properties o variables de entorno (nunca al repo).
+// Los nombres no deben coincidir con las propiedades de SigningConfig.
+val rutaKeystore = System.getenv("SHOPPI_KEYSTORE_PATH")
+    ?: propiedadLocal("shoppi.keystore.path", "")
+val passKeystore = System.getenv("SHOPPI_KEYSTORE_PASSWORD")
+    ?: propiedadLocal("shoppi.keystore.password", "")
+val aliasClave = System.getenv("SHOPPI_KEY_ALIAS")
+    ?: propiedadLocal("shoppi.key.alias", "shoppi")
+val passClave = System.getenv("SHOPPI_KEY_PASSWORD")
+    ?: propiedadLocal("shoppi.key.password", "")
+val hayFirmaRelease = rutaKeystore.isNotBlank() &&
+    passKeystore.isNotBlank() &&
+    passClave.isNotBlank()
+
 android {
     namespace = "com.shoppi"
 
@@ -55,12 +72,38 @@ android {
         )
     }
 
+    signingConfigs {
+        if (hayFirmaRelease) {
+            create("release") {
+                storeFile = rootProject.file(rutaKeystore)
+                storePassword = passKeystore
+                keyAlias = aliasClave
+                keyPassword = passClave
+            }
+        }
+    }
+
     buildTypes {
         debug {
             buildConfigField(
                 "String",
                 "API_BASE_URL",
                 "\"$apiBaseUrlDebug\""
+            )
+        }
+        release {
+            // Primer release sin R8 para reducir riesgo; se puede activar después.
+            isMinifyEnabled = false
+            isShrinkResources = false
+            signingConfig = if (hayFirmaRelease) {
+                signingConfigs.getByName("release")
+            } else {
+                null
+            }
+            buildConfigField(
+                "String",
+                "API_BASE_URL",
+                "\"${apiBaseUrlRelease.ifBlank { "https://api.invalid/api/" }}\""
             )
         }
     }
@@ -109,6 +152,7 @@ dependencies {
     implementation(libs.navigation.compose)
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.fragment)
     implementation(libs.coil.compose)
 
     // Firebase: push, imágenes, configuración remota y observabilidad.
@@ -160,4 +204,24 @@ tasks.matching {
     it.name == "assembleDebug" || it.name == "installDebug"
 }.configureEach {
     dependsOn(prepareDevEnvironment)
+}
+
+/**
+ * Un release sin firma o sin URL HTTPS no sirve para distribuir. Falla al
+ * ejecutar assembleRelease/bundleRelease, no al configurar el proyecto.
+ */
+tasks.matching {
+    it.name == "assembleRelease" || it.name == "bundleRelease"
+}.configureEach {
+    doFirst {
+        require(hayFirmaRelease) {
+            "Falta la firma release: definí shoppi.keystore.path, " +
+                "shoppi.keystore.password, shoppi.key.alias y shoppi.key.password " +
+                "en android/local.properties o las variables SHOPPI_KEYSTORE_*."
+        }
+        require(apiBaseUrlRelease.startsWith("https://")) {
+            "Definí shoppi.apiBaseUrlRelease con la URL HTTPS de producción " +
+                "(ej. https://api.tudominio.com/api/)."
+        }
+    }
 }

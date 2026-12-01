@@ -37,7 +37,8 @@ object RemoteConfigManager {
         remoteConfig.setConfigSettingsAsync(settings)
 
         val defaults = mapOf(
-            "api_base_url" to "http://10.0.2.2:8080/api/",
+            // En debug es la URL local (adb reverse); en release, la de producción.
+            "api_base_url" to BuildConfig.API_BASE_URL,
             "sync_enabled" to true,
             "maintenance_mode" to false,
             "fcm_enabled" to true,
@@ -61,8 +62,18 @@ object RemoteConfigManager {
         _maintenanceMode.value = remoteConfig.getBoolean("maintenance_mode")
     }
 
+    /**
+     * En debug siempre se usa la URL de `BuildConfig` para no romper el
+     * `adb reverse`. En release manda Remote Config (permite cambiar de IaaS
+     * sin recompilar) y, si no hay valor, la URL de producción del build.
+     */
     val apiBaseUrl: String
-        get() = remoteConfig.getString("api_base_url").ifBlank { BuildConfig.API_BASE_URL }
+        get() {
+            if (BuildConfig.DEBUG) return BuildConfig.API_BASE_URL
+            return remoteConfig.getString("api_base_url")
+                .trim()
+                .ifBlank { BuildConfig.API_BASE_URL }
+        }
 
     val syncEnabled: Boolean
         get() = remoteConfig.getBoolean("sync_enabled")

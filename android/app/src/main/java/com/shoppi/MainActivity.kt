@@ -1,6 +1,7 @@
 package com.shoppi
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -22,6 +23,19 @@ import com.shoppi.ui.theme.ThemeMode
 
 /** Activity única; toda la UI vive en Compose (Navigation-Compose). */
 class MainActivity : ComponentActivity() {
+
+    /**
+     * La app ya está abierta y llega un push: se relanza la actividad con una
+     * tarea limpia para que el NavGraph arranque en el ticket/inventario y no
+     * restaure la pantalla anterior.
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val fresh = Intent(intent).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+        }
+        startActivity(fresh)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
