@@ -246,22 +246,24 @@ Notas:
   que llegue el push al dispositivo. El endpoint `POST /api/firebase/custom-token`
   sigue disponible, pero Storage está descartado: la app no sube imágenes.
 
-### Despliegue con Docker + Traefik
+### Despliegue con Docker + Cloudflare Tunnel + Traefik
 
 El backend se despliega con `deploy/docker-compose.yml` detrás de un Traefik ya
 existente (PostgreSQL incluido). La API no publica el puerto `8080`: solo
-Traefik la alcanza por su red Docker.
+Traefik la alcanza por su red Docker. La exposición pública va por el túnel de
+Cloudflare (`cloudflared`) hacia Traefik en el entrypoint `web` (:80); Cloudflare
+termina el TLS y no se usa Let's Encrypt en el origen.
 
 ```bash
 cd deploy
-cp env.example .env       # completar secretos y datos de Traefik
+cp env.example .env       # completar secretos y datos del túnel/Traefik
 mkdir -p secrets          # copiar serviceAccount-shoppi.json aquí
 docker compose up -d --build
-curl -fsS https://api.<tu-dominio>/api/ping
+curl -fsS https://apishoppi.<tu-dominio>/api/ping
 ```
 
-El runbook completo (preflight de Traefik, archivos a copiar por `scp`,
-actualizaciones y troubleshooting) está en [`deploy/README.md`](deploy/README.md).
+El runbook completo (Public Hostname del túnel, DNS, archivos a copiar por
+`scp`, actualizaciones y troubleshooting) está en [`deploy/README.md`](deploy/README.md).
 
 ## Seguridad
 

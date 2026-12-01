@@ -7,6 +7,10 @@
 #
 # La API NO publica el puerto 8080 al host: solo Traefik la alcanza por la red
 # externa indicada en TRAEFIK_NETWORK.
+#
+# La exposición pública va por el túnel de Cloudflare (cloudflared) hacia
+# Traefik en el entrypoint web (:80). El TLS lo termina Cloudflare; el origen
+# no usa certresolver.
 
 name: shoppi
 
@@ -56,9 +60,7 @@ services:
       - "traefik.enable=true"
       - "traefik.docker.network=${TRAEFIK_NETWORK}"
       - "traefik.http.routers.shoppi.rule=Host(`${API_DOMAIN}`)"
-      - "traefik.http.routers.shoppi.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}"
-      - "traefik.http.routers.shoppi.tls=true"
-      - "traefik.http.routers.shoppi.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-letsencrypt}"
+      - "traefik.http.routers.shoppi.entrypoints=${TRAEFIK_ENTRYPOINT:-web}"
       - "traefik.http.services.shoppi.loadbalancer.server.port=8080"
 
 volumes:

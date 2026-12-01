@@ -547,8 +547,8 @@ Resultado esperado:
 
 ## 9. Release v1.0 — APK firmado contra producción (pendiente)
 
-Se ejecuta cuando el backend esté desplegado en el VPS con Traefik
-(`https://api.<dominio>/api/`) y el APK release esté firmado.
+Se ejecuta cuando el backend esté desplegado en el VPS con Cloudflare Tunnel +
+Traefik (`https://apishoppi.<dominio>/api/`) y el APK release esté firmado.
 
 Preparación:
 
