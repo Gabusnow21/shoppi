@@ -40,7 +40,8 @@ public class SecurityConfig {
     private static final String[] PUBLIC_ENDPOINTS = {
             "/api/auth/**",
             "/api/ping",
-            "/actuator/**"
+            "/actuator/health",
+            "/actuator/health/**"
     };
 
     private final JwtService jwtService;
